@@ -206,12 +206,18 @@ document.getElementById('suggestion-form').addEventListener('submit',function(e)
 </script><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {initializeAuth,inMemoryPersistence,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import {getDatabase,ref,set,onValue,onDisconnect,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+import {getDatabase,ref,set,push,onValue,onDisconnect,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 try {
 const app=initializeApp({"apiKey":"AIzaSyBrS61m8uIXywppsp_91QYK0u9LwpVDhxk","authDomain":"distribuciones-jl.firebaseapp.com","projectId":"distribuciones-jl","databaseURL":"https://distribuciones-jl-default-rtdb.firebaseio.com","storageBucket":"distribuciones-jl.firebasestorage.app","messagingSenderId":"194008036434","appId":"1:194008036434:web:3202f663b7fba25c4cdb8b"});const auth=initializeAuth(app,{persistence:inMemoryPersistence});const db=getDatabase(app);
 const {user}=await signInAnonymously(auth);
 const presence=ref(db,'presence/'+user.uid);
 let recorded=false;
+let budget=100;const seen=new Set();function event(type,value){if(budget--<=0)return;set(push(ref(db,'analytics/'+user.uid)),{type,value:String(value).slice(0,160),timestamp:serverTimestamp()}).catch(()=>{});}
+let returning=false;try{returning=!!localStorage.getItem('jlSeen');localStorage.setItem('jlSeen','1')}catch{}
+event('session','v2');event('return',returning?'recurrente':'nuevo');event('device',matchMedia('(pointer:coarse)').matches?'Móvil/táctil':'Computadora');const utm=new URLSearchParams(location.search).get('utm_source');event('source',utm&&/^[a-z0-9_-]{1,40}$/i.test(utm)?utm:document.referrer?new URL(document.referrer).hostname:'Directo/desconocido');
+document.addEventListener('click',e=>{const a=e.target.closest('a.ask[href]');if(a){const c=a.closest('article');event('order',(c?.querySelector('.name')?.textContent||'Producto')+' | '+(c?.querySelector('.tag')?.textContent||''));}const b=e.target.closest('#filters button');if(b)event('category',b.dataset.cat);},true);
+let seconds=0;setInterval(()=>{if(!document.hidden)seconds+=15;if(seconds&&seconds%60===0&&!document.hidden)event('duration',seconds)},15000);
+const observer=new IntersectionObserver(entries=>{for(const x of entries){if(x.isIntersecting){const name=x.target.querySelector('.name')?.textContent;if(name&&!seen.has(name)){seen.add(name);event('impression',name)}observer.unobserve(x.target)}}},{threshold:.5});function observe(){document.querySelectorAll('#grid article').forEach(x=>observer.observe(x))}observe();new MutationObserver(observe).observe(document.getElementById('grid'),{childList:true});
 onValue(ref(db,'.info/connected'),async snap=>{if(!snap.val())return;try{await onDisconnect(presence).remove();await set(presence,true);if(!recorded){await set(ref(db,'visits/'+user.uid),{timestamp:serverTimestamp()});recorded=true}}catch(e){console.warn('Monitor JL:',e.code)}});
 }catch(e){console.warn('Monitor JL:',e.code)}
-</script><p style="text-align:center;font-size:12px;color:#666;padding:12px">Esta vitrina registra visitas anónimas para medir su actividad; no solicita datos personales para navegar.</p></body></html>
+</script><p style="text-align:center;font-size:12px;color:#666;padding:12px">Esta vitrina registra actividad de navegación, categorías y clics de pedidos mediante identificadores anónimos y almacenamiento local para estimar visitas recurrentes.</p></body></html>
